@@ -1,6 +1,6 @@
 /**
- * End-to-end tests of the WebDAV clients against a real server, which `DAV_URL`
- * names (see docs/CONTRIBUTING.md). They hold for any server, make what they
+ * End-to-end tests of the WebDAV clients against the server that `DAV_URL` names
+ * (see docs/CONTRIBUTING.md), or this package's own if it names none. They hold for any server, make what they
  * need under names of their own, and delete it afterwards.
  */
 
@@ -33,14 +33,28 @@ import type { VCalendar, VEvent } from "../../src/types.ts";
 import * as VCard from "../../src/VCard.ts";
 import * as WebDav from "../../src/WebDav.ts";
 import { runTest } from "../helpers/effect.ts";
+import * as OwnServer from "./own-server.ts";
 
 const fetchClient = Effect.scoped(
   Effect.map(Layer.build(FetchHttpClient.layer), Context.get(HttpClient.HttpClient)),
 );
 
-const serverUrl = Config.String("DAV_URL");
+const givenUrl = Config.option(Config.String("DAV_URL"));
 
-/** Signs a program in as one of the users that `run.sh` gives both servers. */
+const serverUrl = Effect.map(
+  givenUrl,
+  Option.getOrElse(() => "http://localhost/"),
+);
+
+const httpClient = Effect.flatMap(
+  givenUrl,
+  Option.match({
+    onNone: () => Effect.succeed(OwnServer.client),
+    onSome: () => fetchClient,
+  }),
+);
+
+/** Signs a program in as one of the users that `run.sh` gives the servers. */
 const as =
   (username: "me" | "you", password = "secret") =>
   <A, E>(program: Effect.Effect<A, E, WebDav.WebDav>) =>
@@ -57,7 +71,7 @@ const as =
           HttpClient.HttpClient,
           Effect.map(HttpClient.HttpClient, signIn),
         ),
-        Effect.provideServiceEffect(HttpClient.HttpClient, fetchClient),
+        Effect.provideServiceEffect(HttpClient.HttpClient, httpClient),
       );
     });
 
@@ -174,7 +188,7 @@ describe("principals", () => {
       Effect.gen(function* () {
         const { principal, homes } = yield* discover("caldav");
         const dav = yield* WebDav.WebDav;
-        const { compliance } = yield* dav.options(principal);
+        const { compliance, allow } = yield* dav.options(principal);
         const { responses } = yield* dav.propfind(homes[0] ?? "", {
           prop: [DavXml.owner, DavXml.acl],
         });
@@ -185,8 +199,10 @@ describe("principals", () => {
           Option.map(Option.flatten(owner), (href) => WebDav.resolveUrl(href, principal)),
         ).toEqual(Option.some(principal));
 
-        const people = yield* CalDav.searchPrincipals(principal, { displayName: "me" });
-        // Radicale answers every search with nobody.
+        const people = Arr.contains(allow, "REPORT")
+          ? yield* CalDav.searchPrincipals(principal, { displayName: "me" })
+          : [];
+        // Radicale answers every search with nobody, and this package's own server has no search.
         expect(Arr.map(people, ({ displayName }) => displayName)).toEqual(
           Arr.contains(compliance, "calendarserver-principal-property-search") ? ["Me"] : [],
         );
