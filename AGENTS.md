@@ -39,4 +39,4 @@ Follow the shared [testing policy](https://github.com/thomasfosterau/create/blob
 
 The pre-commit hook runs `vp run fallow:audit`; fix the findings your change introduces. Before deleting "unused" code, trace it: `vp exec fallow dead-code --trace <file>:<export>`.
 
-`vp install` links the `fallow` skill into `.claude/skills/fallow` from the installed package (approved under `permissions` in `pnpm-workspace.yaml`).
+`vp install` links the `fallow` skill into `.claude/skills/fallow` and `.agents/skills/fallow` from the installed package (approved under `permissions` in `pnpm-workspace.yaml`).
