@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**This package has moved to `packages/ical` in [effect-connect](https://github.com/thomasfosterau/effect-connect). Make changes there, not here.** The rest of this file describes the repository as it was.
+
 Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) first; this file adds only what is specific to agents.
 
 ## Process
