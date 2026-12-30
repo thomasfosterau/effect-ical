@@ -1,5 +1,8 @@
 # @thomasfosterau/effect-ical
 
+> [!IMPORTANT]
+> This package has moved to [effect-connect](https://github.com/thomasfosterau/effect-connect/tree/trunk/packages/ical), with its history. Its npm name is the same. This repository gets no more changes or releases: open issues and pull requests there.
+
 iCalendar ([RFC 5545](https://datatracker.ietf.org/doc/html/rfc5545)) and vCard ([RFC 6350](https://datatracker.ietf.org/doc/html/rfc6350)) encoding and decoding for [Effect](https://effect.website): a typed object model, a parser and encoder, fluent builders and pipeable `Calendar` / `Event` / `Todo` modules.
 
 > [!CAUTION]
@@ -32,5 +35,5 @@ const summary = parse(text).pipe(Effect.map((calendar) => calendar.events?.[0]?.
 ## Links
 
 - [API reference](https://unpkg.com/@thomasfosterau/effect-ical/docs/api.md) ([`docs/api.md`](docs/api.md))
-- [Contributing](docs/CONTRIBUTING.md), [security](docs/SECURITY.md), [publishing](docs/PUBLISHING.md)
+- [Contributing](docs/CONTRIBUTING.md), [security](docs/SECURITY.md)
 - License: [MIT](LICENSE.md)
