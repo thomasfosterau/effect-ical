@@ -10,7 +10,7 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -24,11 +24,11 @@ import type { HttpClientResponse } from "effect/http/HttpClientResponse";
 import * as Url from "effect/http/Url";
 import * as UrlParams from "effect/http/UrlParams";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { Ascii, Compiler, Parser, Token } from "@thomasfosterau/effect-parse";
 
 // ---------------------------------------------------------------------------
@@ -43,7 +43,7 @@ interface Challenge {
 }
 
 const isTokenCharacter = (character: string | number): boolean =>
-  Ascii.isAlphanumeric(character) || "!#$%&'*+-.^_`|~".includes(String(character));
+  Ascii.isAlphanumeric(character) || "!#$%&'*+-.^_`|~".includes(globalThis.String(character));
 
 const tokenText = /*#__PURE__*/ Token.takeWhile(isTokenCharacter, { min: 1 });
 
@@ -60,14 +60,14 @@ const quoted = /*#__PURE__*/ Parser.map(
     ),
     /*#__PURE__*/ Token.literal('"'),
   ),
-  (parts) => Arr.join(parts, ""),
+  (parts) => Array.join(parts, ""),
 );
 
 const equals = /*#__PURE__*/ Parser.delimited(spaces, /*#__PURE__*/ Token.literal("="), spaces);
 
 const param = /*#__PURE__*/ Parser.seqWith(
   [tokenText, equals, /*#__PURE__*/ Parser.alt(quoted, tokenText)],
-  (name, _, value) => [Str.toLowerCase(name), value] as const,
+  (name, _, value) => [String.toLowerCase(name), value] as const,
 );
 
 /** Lists may have empty items. */
@@ -79,7 +79,7 @@ const comma = /*#__PURE__*/ Parser.seq(
 
 const paramList = /*#__PURE__*/ Parser.map(
   /*#__PURE__*/ Parser.separated(param, comma, { min: 1 }),
-  (entries) => R.fromEntries(entries),
+  (entries) => Record.fromEntries(entries),
 );
 
 /** The other form of a challenge, which `Negotiate` has: one Base64 value. */
@@ -105,7 +105,7 @@ const challengeText = /*#__PURE__*/ Parser.seqWith(
     ),
   ],
   (scheme, found): Challenge => ({
-    scheme: Str.toLowerCase(scheme),
+    scheme: String.toLowerCase(scheme),
     params: Option.getOrElse(found, () => ({})),
   }),
 );
@@ -128,7 +128,7 @@ const challengesOf = (
   Option.match(Headers.get(response.headers, "www-authenticate"), {
     onNone: () => [],
     onSome: (header) =>
-      Arr.filterMap(
+      Array.filterMap(
         Result.getOrElse(Parser.parse(challenges, header), () => []),
         (offer) => (offer.scheme === scheme ? Result.succeed(offer.params) : Result.failVoid),
       ),
@@ -187,7 +187,7 @@ interface Location {
 const isTrusted =
   ({ hosts }: Hosts) =>
   ({ hostname, origin, protocol }: Location): boolean =>
-    Arr.some(Arr.map(hosts, Str.toLowerCase), (host) =>
+    Array.some(Array.map(hosts, String.toLowerCase), (host) =>
       host.includes("://")
         ? Result.match(Url.fromString(host), {
             onFailure: () => false,
@@ -264,11 +264,12 @@ const signIn =
           const at = end.value;
           const from = Option.map(HttpClientRequest.toUrl(request), ({ href }) => href);
           const isSameUrl = Option.contains(from, at.href);
-          if (!isSameUrl && !Arr.contains(safeMethods, request.method)) {
+          if (!isSameUrl && !Array.contains(safeMethods, request.method)) {
             return response;
           }
           const wasDropped = !Option.exists(start, ({ origin }) => origin === at.origin);
           const next = yield* scheme.again(response, at, wasDropped);
+
           return Option.isNone(next)
             ? response
             : yield* send(client)(authorize(isSameUrl ? request : moveTo(request, at.href), next));
@@ -323,7 +324,7 @@ export const basic = (options: Password & { readonly isPreemptive?: boolean }): 
   return signIn(options, {
     first: () => (isPreemptive ? credentials : none),
     again: (response, _, wasDropped) =>
-      (isPreemptive ? wasDropped : Arr.isReadonlyArrayNonEmpty(challengesOf(response, "basic")))
+      (isPreemptive ? wasDropped : Array.isReadonlyArrayNonEmpty(challengesOf(response, "basic")))
         ? credentials
         : none,
   });
@@ -387,16 +388,16 @@ const algorithms = {
 };
 
 const readDigest = (params: Challenge["params"]): Option.Option<DigestChallenge> => {
-  const name = Str.toLowerCase(params["algorithm"] ?? "md5");
-  const qop = Option.map(R.get(params, "qop"), (value) =>
-    Arr.map(Str.split(Str.toLowerCase(value), ","), Str.trim),
+  const name = String.toLowerCase(params["algorithm"] ?? "md5");
+  const qop = Option.map(Record.get(params, "qop"), (value) =>
+    Array.map(String.split(String.toLowerCase(value), ","), String.trim),
   );
   return Option.all([
-    R.get<string, Digest.Algorithm>(algorithms, name.replace(/-sess$/, "")),
-    R.get(params, "nonce"),
-    R.get(params, "realm"),
+    Record.get<string, Digest.Algorithm>(algorithms, name.replace(/-sess$/, "")),
+    Record.get(params, "nonce"),
+    Record.get(params, "realm"),
     // `auth-int`, which also signs the body, is not supported by itself.
-    Option.liftPredicate(qop, Option.match({ onNone: () => true, onSome: Arr.contains("auth") })),
+    Option.liftPredicate(qop, Option.match({ onNone: () => true, onSome: Array.contains("auth") })),
   ]).pipe(
     Option.map(([algorithm]) => ({
       params,
@@ -460,7 +461,7 @@ export const digest = (
     const hashWith =
       (algorithm: Digest.Algorithm) =>
       (...parts: ReadonlyArray<string>) =>
-        digestHex(algorithm, HttpBody.text(Arr.join(parts, ":")).body);
+        digestHex(algorithm, HttpBody.text(Array.join(parts, ":")).body);
     const { randomBytes } = yield* SecureRandom.SecureRandom;
     const sessions = yield* Ref.make<Readonly<Record<string, Session>>>({});
 
@@ -481,13 +482,14 @@ export const digest = (
         const response = yield* hasQop
           ? hash(key, nonce, nc, cnonce, "auth", resource)
           : hash(key, nonce, resource);
-        const isHashed = Str.toLowerCase(params["userhash"] ?? "") === "true";
+        const isHashed = String.toLowerCase(params["userhash"] ?? "") === "true";
         const user = isHashed
           ? `username=${quote(yield* hash(username, realm))}`
           : isQuotable(username)
             ? `username=${quote(username)}`
             : `username*=UTF-8''${encodeURIComponent(username)}`;
-        return `Digest ${Arr.join(
+
+        return `Digest ${Array.join(
           [
             user,
             `realm=${quote(realm)}`,
@@ -507,7 +509,7 @@ export const digest = (
     /** Counts one more use of the origin's challenge, if there is one. */
     const respond = (method: string, at: Location): Authorization =>
       Ref.modify(sessions, (current) => {
-        const session = Option.map(R.get(current, at.origin), ({ challenge, count }) => ({
+        const session = Option.map(Record.get(current, at.origin), ({ challenge, count }) => ({
           challenge,
           count: count + 1,
         }));
@@ -515,7 +517,7 @@ export const digest = (
           session,
           Option.match(session, {
             onNone: () => current,
-            onSome: (next) => R.set(current, at.origin, next),
+            onSome: (next) => Record.set(current, at.origin, next),
           }),
         ] as const;
       }).pipe(
@@ -527,16 +529,16 @@ export const digest = (
     return signIn(options, {
       first: ({ method }, at) => respond(method, at),
       again: (response, at) => {
-        const offers = Arr.getSomes(Arr.map(challengesOf(response, "digest"), readDigest));
+        const offers = Array.getSomes(Array.map(challengesOf(response, "digest"), readDigest));
         const best = Option.orElse(
-          Arr.findFirst(offers, ({ algorithm }) => algorithm.name === "SHA-256"),
-          () => (allowMd5 ? Arr.head(offers) : Option.none()),
+          Array.findFirst(offers, ({ algorithm }) => algorithm.name === "SHA-256"),
+          () => (allowMd5 ? Array.head(offers) : Option.none()),
         );
         return Option.match(best, {
           onNone: () => none,
           onSome: (offer) =>
             Effect.andThen(
-              Ref.update(sessions, R.set(at.origin, { challenge: offer, count: 0 })),
+              Ref.update(sessions, Record.set(at.origin, { challenge: offer, count: 0 })),
               respond(response.request.method, at),
             ),
         });

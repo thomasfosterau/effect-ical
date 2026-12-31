@@ -6,8 +6,8 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
-import * as P from "effect/Predicate";
+import * as Array from "effect/Array";
+import * as Predicate from "effect/Predicate";
 import type * as ContentLine from "./ContentLine.js";
 import { fieldName, isTypedProperty } from "./properties.js";
 import { geoText, isFreeBusyPeriods, isGeo, periodsText } from "./structures.js";
@@ -32,7 +32,7 @@ export const extraLines = (
   component: Holder,
   name: string,
 ): ReadonlyArray<ContentLine.ContentLine> =>
-  Arr.filter(component.extra ?? [], (line) => line.group === undefined && line.name === name);
+  Array.filter(component.extra ?? [], (line) => line.group === undefined && line.name === name);
 
 /**
  * The typed field's values. A field the component does not type is ignored:
@@ -40,11 +40,11 @@ export const extraLines = (
  */
 export const typedValues = ({ type, component }: Typed, name: string): ReadonlyArray<unknown> => {
   const field = fieldName(name);
-  const value = P.hasProperty(component, field) ? component[field] : undefined;
+  const value = Predicate.hasProperty(component, field) ? component[field] : undefined;
   return isTypedProperty(type)(name)
-    ? Arr.filter(
-        Arr.isArray(value) ? value : [value],
-        (item) => P.isNotNullish(item) && item !== "",
+    ? Array.filter(
+        Array.isArray(value) ? value : [value],
+        (item) => Predicate.isNotNullish(item) && item !== "",
       )
     : [];
 };
@@ -59,7 +59,7 @@ export interface FieldValue {
 export const fieldValues = (subject: Typed, name: string): ReadonlyArray<FieldValue> => {
   const parameters = subject.component.parameters?.[fieldName(name)] ?? [];
   return [
-    ...Arr.map(typedValues(subject, name), (value, index) => ({
+    ...Array.map(typedValues(subject, name), (value, index) => ({
       // The parser reads an INTEGER as a number.
       text: isGeo(value)
         ? geoText(value)
@@ -68,7 +68,7 @@ export const fieldValues = (subject: Typed, name: string): ReadonlyArray<FieldVa
           : String(value),
       parameters: parameters[index] ?? [],
     })),
-    ...Arr.map(extraLines(subject.component, name), (line) => ({
+    ...Array.map(extraLines(subject.component, name), (line) => ({
       text: line.value,
       parameters: line.parameters,
     })),
