@@ -6,19 +6,19 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 
 /** A set of names, as a record: one own-property lookup, which every parsed line does several of. */
-type NameSet = R.ReadonlyRecord<string, boolean>;
+type NameSet = Record.ReadonlyRecord<string, boolean>;
 
 const nameSet = (names: ReadonlyArray<string>): NameSet =>
-  R.fromIterableWith(names, (name) => [name, true]);
+  Record.fromIterableWith(names, (name) => [name, true]);
 
 /** RFC property names whose field name is not simply the lower-cased name. */
-const propertyNameMap: R.ReadonlyRecord<string, string> = {
+const propertyNameMap: Record.ReadonlyRecord<string, string> = {
   "PERCENT-COMPLETE": "percent",
   "LAST-MODIFIED": "lastmod",
   "RECURRENCE-ID": "recurid",
@@ -33,7 +33,7 @@ const propertyNameMap: R.ReadonlyRecord<string, string> = {
  * short names of the RFC's grammar.
  */
 export const fieldName = (name: string): string =>
-  Option.getOrElse(R.get(propertyNameMap, name), () => Str.toLowerCase(name));
+  Option.getOrElse(Record.get(propertyNameMap, name), () => String.toLowerCase(name));
 
 /** How a property's value is read and written. Any type but these is kept as given. */
 type ValueType = "TEXT" | "INTEGER";
@@ -58,7 +58,7 @@ const repeated: PropertyType = { repeats: true };
  * The value type (RFC 5545 §3.3) of each property where it matters. The value
  * of a property that is not here is kept as given.
  */
-const propertyTypes: R.ReadonlyRecord<string, PropertyType> = {
+const propertyTypes: Record.ReadonlyRecord<string, PropertyType> = {
   ACTION: text,
   ATTENDEE: repeated,
   CALSCALE: text,
@@ -95,7 +95,7 @@ const propertyTypes: R.ReadonlyRecord<string, PropertyType> = {
 const noType: PropertyType = {};
 
 const propertyType = (name: string): PropertyType =>
-  Option.getOrElse(R.get(propertyTypes, name), () => noType);
+  Option.getOrElse(Record.get(propertyTypes, name), () => noType);
 
 /** Whether an (upper-cased) property's value is a list, split at its unescaped commas. */
 export const isListProperty = (name: string): boolean => propertyType(name).isList === true;
@@ -108,11 +108,11 @@ export const isIntegerProperty = (name: string): boolean =>
   propertyType(name).valueType === "INTEGER";
 
 /** The properties one component type types: whether each collects into an array. */
-type TypedProperties = R.ReadonlyRecord<string, boolean>;
+type TypedProperties = Record.ReadonlyRecord<string, boolean>;
 
 const holds = (once: ReadonlyArray<string>, many: ReadonlyArray<string> = []): TypedProperties => ({
-  ...R.fromIterableWith(once, (name) => [name, false]),
-  ...R.fromIterableWith(many, (name) => [name, true]),
+  ...Record.fromIterableWith(once, (name) => [name, false]),
+  ...Record.fromIterableWith(many, (name) => [name, true]),
 });
 
 /** What events, to-dos and journal entries all type. */
@@ -163,7 +163,7 @@ const observance = /*#__PURE__*/ holds(
  * The properties each component type types (and the encoder writes), by
  * component name. Any other property of that component is untyped.
  */
-const typedProperties: R.ReadonlyRecord<string, TypedProperties> = {
+const typedProperties: Record.ReadonlyRecord<string, TypedProperties> = {
   VCALENDAR: /*#__PURE__*/ holds(
     [
       "VERSION",
@@ -208,7 +208,7 @@ const typedProperties: R.ReadonlyRecord<string, TypedProperties> = {
 };
 
 const typedBy = (componentType: string): TypedProperties =>
-  Option.getOrElse(R.get(typedProperties, componentType), () => ({}));
+  Option.getOrElse(Record.get(typedProperties, componentType), () => ({}));
 
 /**
  * Whether a component of type `componentType` types the (upper-cased)
@@ -216,7 +216,7 @@ const typedBy = (componentType: string): TypedProperties =>
  */
 export const isTypedProperty = (componentType: string): ((name: string) => boolean) => {
   const typed = typedBy(componentType);
-  return (name) => R.has(typed, name);
+  return (name) => Record.has(typed, name);
 };
 
 /**
@@ -225,7 +225,8 @@ export const isTypedProperty = (componentType: string): ((name: string) => boole
  */
 export const isArrayProperty = (componentType: string): ((name: string) => boolean) => {
   const typed = typedBy(componentType);
-  return (name) => Option.getOrElse(R.get(typed, name), () => propertyType(name).repeats === true);
+  return (name) =>
+    Option.getOrElse(Record.get(typed, name), () => propertyType(name).repeats === true);
 };
 
 /**
@@ -234,7 +235,7 @@ export const isArrayProperty = (componentType: string): ((name: string) => boole
  * unknown there and kept verbatim. The `VCALENDAR`'s own lists
  * (`timezones`, `events`, …) are sorted out by the parser's `toCalendar`.
  */
-const knownComponents: R.ReadonlyRecord<
+const knownComponents: Record.ReadonlyRecord<
   string,
   ReadonlyArray<readonly [field: string, componentType: string]>
 > = {
@@ -257,23 +258,23 @@ const knownComponents: R.ReadonlyRecord<
 export const subComponents = (
   componentType: string,
 ): ReadonlyArray<readonly [field: string, componentType: string]> =>
-  Option.getOrElse(R.get(knownComponents, componentType), () => []);
+  Option.getOrElse(Record.get(knownComponents, componentType), () => []);
 
 /** Whether a component of type `componentType` holds `childType` children in a field. */
 export const isKnownChild =
   (componentType: string) =>
   (childType: string): boolean =>
-    Arr.some(subComponents(componentType), ([, type]) => type === childType);
+    Array.some(subComponents(componentType), ([, type]) => type === childType);
 
 /** The fields a component of each type fills from something other than an untyped line. */
-const modelFields = /*#__PURE__*/ R.map(typedProperties, (typed, componentType): NameSet =>
+const modelFields = /*#__PURE__*/ Record.map(typedProperties, (typed, componentType): NameSet =>
   nameSet([
     "component",
     "parameters",
     "extra",
     "components",
-    ...Arr.map(R.keys(typed), fieldName),
-    ...Arr.map(subComponents(componentType), ([field]) => field),
+    ...Array.map(Record.keys(typed), fieldName),
+    ...Array.map(subComponents(componentType), ([field]) => field),
   ]),
 );
 
@@ -283,6 +284,6 @@ const modelFields = /*#__PURE__*/ R.map(typedProperties, (typed, componentType):
  * field (`ALARMS`, `RELATED`) does not fill it.
  */
 export const isModelField = (componentType: string): ((field: string) => boolean) => {
-  const fields = Option.getOrElse(R.get(modelFields, componentType), () => nameSet([]));
-  return (field) => R.has(fields, field);
+  const fields = Option.getOrElse(Record.get(modelFields, componentType), () => nameSet([]));
+  return (field) => Record.has(fields, field);
 };

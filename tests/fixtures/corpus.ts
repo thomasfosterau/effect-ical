@@ -10,7 +10,7 @@
 
 import type * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import {
   BuildError,
@@ -26,7 +26,7 @@ import {
 import type { VCalendar, VEvent, VTodo } from "../../src/index.js";
 
 /** Calendar texts fed to the parser (and to `Calendar.decode`). */
-export const parseInputs: R.ReadonlyRecord<string, string> = {
+export const parseInputs: Record.ReadonlyRecord<string, string> = {
   simple: "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//Test//EN\nEND:VCALENDAR\n",
   crlf: "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20240101T120000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
   folded:
@@ -328,7 +328,7 @@ const longText =
 const multiByteText = "Café ☕ réunion — 東京 meeting with 🎉 emoji and ümlauts ".repeat(4);
 
 /** Calendar values fed to the encoder. */
-export const encodeInputs: R.ReadonlyRecord<string, VCalendar> = {
+export const encodeInputs: Record.ReadonlyRecord<string, VCalendar> = {
   minimal: { component: "VCALENDAR", version: "2.0", prodid: "-//Test//EN" },
   // Deliberately invalid input, to exercise the encoder's own required-property
   // checks for callers that bypass the types.
@@ -522,15 +522,15 @@ const attempt = (build: () => Observed): Observed =>
   );
 
 /** The fluent builders; each scenario returns built components or encoded text. */
-const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
+const builderScenarios: Record.ReadonlyRecord<string, () => Observed> = {
   calendarWithEverything: () =>
     createCalendar("-//Test//EN")
       .calscale("GREGORIAN")
       .method("PUBLISH")
       .name("Name")
       .description("Description")
-      .event((e) =>
-        e
+      .event((eventBuilder) =>
+        eventBuilder
           .uid("e1")
           .dtstart("20240101T120000Z")
           .dtend("20240101T130000Z")
@@ -553,8 +553,8 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
           .addDisplayAlarm("-PT5M")
           .addAlarm({ component: "VALARM", action: "AUDIO", trigger: "-PT1M" }),
       )
-      .todo((t) =>
-        t
+      .todo((todoBuilder) =>
+        todoBuilder
           .uid("t1")
           .dtstart("20240101")
           .due("20240102")
@@ -578,7 +578,7 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
   toICalString: () =>
     createCalendar("-//Test//EN")
       .name("Calendar")
-      .event((e) => e.uid("e").dtstart("20240101T120000Z").summary("Meeting"))
+      .event((eventBuilder) => eventBuilder.uid("e").dtstart("20240101T120000Z").summary("Meeting"))
       .toICalString(),
   revisionProperties: () =>
     createCalendar("-//Test//EN")
@@ -590,8 +590,8 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       .source("https://example.com/c.ics")
       .color("navy")
       .addImage("https://example.com/c.png")
-      .event((e) =>
-        e
+      .event((eventBuilder) =>
+        eventBuilder
           .dtstart("20240115T100000Z")
           .rdates(["20240201T100000Z"])
           .exdates(["20240202T100000Z"])
@@ -612,8 +612,8 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
           .addImage("https://example.com/i.png")
           .transparency("TRANSPARENT"),
       )
-      .todo((t) =>
-        t
+      .todo((todoBuilder) =>
+        todoBuilder
           .dtstart("20240115T100000Z")
           .rdates(["20240201T100000Z"])
           .exdates(["20240202T100000Z"])
@@ -659,13 +659,13 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
   eventBuilderWithoutStartInCalendar: () =>
     attempt(() =>
       createCalendar("-//Test//EN")
-        .event((e) => e.summary("x"))
+        .event((eventBuilder) => eventBuilder.summary("x"))
         .buildUnsafe(),
     ),
 };
 
 /** The pipeable `Calendar`, `Event` and `Todo` modules. */
-const moduleScenarios = (run: Run): R.ReadonlyRecord<string, () => Observed> => ({
+const moduleScenarios = (run: Run): Record.ReadonlyRecord<string, () => Observed> => ({
   eventEverything: () => {
     const event = Event.withClassification("CONFIDENTIAL")(
       Event.withPriority(0)(
@@ -840,9 +840,9 @@ const moduleScenarios = (run: Run): R.ReadonlyRecord<string, () => Observed> => 
 
 /** Runs the whole corpus, running each Effect with `run`. */
 export const characterise = (run: Run) => ({
-  parse: R.map(parseInputs, (text) => run(parse(text))),
-  decode: R.map(parseInputs, (text) => run(Calendar.decode(text))),
-  encode: R.map(encodeInputs, (calendar) => run(encode(calendar))),
-  builder: R.map(builderScenarios, (scenario) => scenario()),
-  modules: R.map(moduleScenarios(run), (scenario) => scenario()),
+  parse: Record.map(parseInputs, (text) => run(parse(text))),
+  decode: Record.map(parseInputs, (text) => run(Calendar.decode(text))),
+  encode: Record.map(encodeInputs, (calendar) => run(encode(calendar))),
+  builder: Record.map(builderScenarios, (scenario) => scenario()),
+  modules: Record.map(moduleScenarios(run), (scenario) => scenario()),
 });

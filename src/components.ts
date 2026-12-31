@@ -6,9 +6,9 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as ContentLine from "./ContentLine.js";
@@ -47,7 +47,7 @@ const contentLine = (
  * The `VALUE` that RFC 7986 requires on each of these properties, none of
  * which has a default type.
  */
-const requiredValueTypes: R.ReadonlyRecord<string, string> = {
+const requiredValueTypes: Record.ReadonlyRecord<string, string> = {
   CONFERENCE: "URI",
   IMAGE: "URI",
   "REFRESH-INTERVAL": "DURATION",
@@ -59,9 +59,9 @@ const isTypeParameter = ({ name }: ContentLine.Parameter): boolean =>
 
 /** A line's parameters, with the `VALUE` its property requires if they do not say its type. */
 const withValueType = (name: string, parameters: Parameters): Parameters =>
-  Arr.some(parameters, isTypeParameter)
+  Array.some(parameters, isTypeParameter)
     ? parameters
-    : Option.match(R.get(requiredValueTypes, name), {
+    : Option.match(Record.get(requiredValueTypes, name), {
         onNone: () => parameters,
         onSome: (type) => [{ name: "VALUE", values: [type] }, ...parameters],
       });
@@ -93,14 +93,14 @@ const writers = (parameters: Types.FieldParameters = {}) => {
       value === undefined ? [] : [line(name, value.toString())],
     /** One property line per value, in order, each with its own parameters. */
     each: (name: string, values: ReadonlyArray<string> = []): Lines =>
-      Arr.map(values, (value, index) => line(name, value, index)),
+      Array.map(values, (value, index) => line(name, value, index)),
     /** One TEXT-list line (`CATEGORIES`, `RESOURCES`): every item escaped, joined with `,`. */
     textList: (name: string, values?: ReadonlyArray<string>): Lines =>
       values
         ? [
             contentLine(
               name,
-              Arr.join(Arr.map(values, ContentLine.escapeText), ","),
+              Array.join(Array.map(values, ContentLine.escapeText), ","),
               parametersOf(name),
             ),
           ]
@@ -109,7 +109,7 @@ const writers = (parameters: Types.FieldParameters = {}) => {
       value === undefined ? [] : [contentLine("GEO", geoText(value), parametersOf("GEO"))],
     /** One `FREEBUSY` line per entry. */
     freeBusy: (entries: ReadonlyArray<Types.FreeBusyPeriods> = []): Lines =>
-      Arr.map(entries, (entry, index) =>
+      Array.map(entries, (entry, index) =>
         contentLine(
           "FREEBUSY",
           periodsText(entry),
@@ -124,7 +124,7 @@ type Writers = ReturnType<typeof writers>;
 /** `BEGIN:<name>`, the body, `END:<name>`. */
 const block = (name: string, body: ReadonlyArray<Lines>): Lines => [
   contentLine("BEGIN", name),
-  ...Arr.flatten(body),
+  ...Array.flatten(body),
   contentLine("END", name),
 ];
 
@@ -137,7 +137,7 @@ const unknownLines = (component: Types.UnknownComponent): Lines =>
 
 /** A component's unknown sub-components, verbatim, in order. */
 const unknownsLines = (preserved: Encodable<Types.Preserved>): Lines =>
-  Arr.flatMap(preserved.components ?? [], unknownLines);
+  Array.flatMap(preserved.components ?? [], unknownLines);
 
 /**
  * A component's body: its typed property lines, then its `extra` lines, its
@@ -175,7 +175,7 @@ const alarmLines = (alarm: Encodable<Types.VAlarm>): Lines => {
 };
 
 const alarmsLines = (alarms: ReadonlyArray<Encodable<Types.VAlarm>> = []): Lines =>
-  Arr.flatMap(alarms, alarmLines);
+  Array.flatMap(alarms, alarmLines);
 
 /** The lines of an event, a to-do or a journal entry that follow those of its own kind. */
 const revisionLines = (
@@ -347,8 +347,8 @@ const timezoneLines = (timezone: Encodable<Types.VTimezone>): Lines => {
         write.optional("TZURL", timezone.tzurl),
       ],
       [
-        Arr.flatMap(timezone.standard ?? [], observanceLines("STANDARD")),
-        Arr.flatMap(timezone.daylight ?? [], observanceLines("DAYLIGHT")),
+        Array.flatMap(timezone.standard ?? [], observanceLines("STANDARD")),
+        Array.flatMap(timezone.daylight ?? [], observanceLines("DAYLIGHT")),
       ],
     ),
   );
@@ -381,11 +381,11 @@ export const calendarLines = (calendar: Encodable<Types.VCalendar>): Lines => {
         write.each("IMAGE", calendar.image),
       ],
       [
-        Arr.flatMap(calendar.timezones ?? [], timezoneLines),
-        Arr.flatMap(calendar.events ?? [], eventLines),
-        Arr.flatMap(calendar.todos ?? [], todoLines),
-        Arr.flatMap(calendar.journals ?? [], journalLines),
-        Arr.flatMap(calendar.freebusys ?? [], freeBusyLines),
+        Array.flatMap(calendar.timezones ?? [], timezoneLines),
+        Array.flatMap(calendar.events ?? [], eventLines),
+        Array.flatMap(calendar.todos ?? [], todoLines),
+        Array.flatMap(calendar.journals ?? [], journalLines),
+        Array.flatMap(calendar.freebusys ?? [], freeBusyLines),
       ],
     ),
   );
@@ -408,9 +408,10 @@ export class EncodeError extends Schema.TaggedError<
 /** Format every line, failing at the first that is not safe to write. */
 export const formatLines = (lines: Lines): Result.Result<Array<string>, EncodeError> =>
   Result.mapError(
-    Result.all(Arr.map(lines, ContentLine.format)),
+    Result.all(Array.map(lines, ContentLine.format)),
     ({ message }) => new EncodeError({ message }),
   );
 
 /** Lines as text, each ended with CRLF. */
-export const joinLines = (lines: ReadonlyArray<string>): string => Arr.join(lines, "\r\n") + "\r\n";
+export const joinLines = (lines: ReadonlyArray<string>): string =>
+  Array.join(lines, "\r\n") + "\r\n";

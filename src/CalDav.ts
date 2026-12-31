@@ -12,15 +12,15 @@
  */
 
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import * as Objects from "./davObjects.js";
 import * as DavXml from "./DavXml.js";
@@ -153,8 +153,8 @@ type WriteFailure = WebDav.DavError | CalendarUidConflict | CalDavError | Encode
 
 /** The privileges that let a user add objects (RFC 3744 §3). */
 const canAdd = (privileges: ReadonlyArray<{ readonly clark: string }>): boolean =>
-  Arr.some(privileges, ({ clark }) =>
-    Arr.contains(["{DAV:}all", "{DAV:}write", "{DAV:}bind"], clark),
+  Array.some(privileges, ({ clark }) =>
+    Array.contains(["{DAV:}all", "{DAV:}write", "{DAV:}bind"], clark),
   );
 
 const readCalendar = (resource: WebDav.Resource): Result.Result<CalendarCollection, void> =>
@@ -166,7 +166,7 @@ const readCalendar = (resource: WebDav.Resource): Result.Result<CalendarCollecti
           onNone: () => true,
           onSome: canAdd,
         }),
-        ...R.getSomes({
+        ...Record.getSomes({
           displayName: Objects.read(resource, DavXml.displayName),
           description: Objects.read(resource, DavXml.calendarDescription),
           color: Objects.read(resource, DavXml.calendarColor),
@@ -174,7 +174,7 @@ const readCalendar = (resource: WebDav.Resource): Result.Result<CalendarCollecti
           ctag: Objects.read(resource, DavXml.getCtag),
           syncToken: Objects.read(resource, DavXml.syncToken),
         }),
-        ...R.getSomes({ order: Objects.read(resource, DavXml.calendarOrder) }),
+        ...Record.getSomes({ order: Objects.read(resource, DavXml.calendarOrder) }),
       })
     : Result.failVoid;
 
@@ -206,7 +206,8 @@ export const listCalendars = Effect.fn("CalDav.listCalendars")(function* (
     },
     { depth: 1 },
   );
-  return Arr.filterMap(responses, readCalendar);
+
+  return Array.filterMap(responses, readCalendar);
 });
 
 const propertyValues = ({
@@ -225,12 +226,12 @@ const propertyValues = ({
 
 /** The component names that a calendar accepts, which can only be set when it is made. */
 const componentValues = (components: ReadonlyArray<string>): ReadonlyArray<Xml.XmlElement> =>
-  Arr.isReadonlyArrayEmpty(components)
+  Array.isReadonlyArrayEmpty(components)
     ? []
     : [
         DavXml.propertyValue(
           DavXml.supportedComponents.name,
-          Arr.map(components, (name) =>
+          Array.map(components, (name) =>
             Xml.element(DavXml.caldav("comp"), [Xml.attr("name", name)], []),
           ),
         ),
@@ -327,7 +328,7 @@ export const searchPrincipals = Effect.fn("CalDav.searchPrincipals")(function* (
     ...(displayName === undefined ? [] : [{ prop: DavXml.displayName, text: displayName }]),
     ...(address === undefined ? [] : [{ prop: DavXml.calendarUserAddresses, text: address }]),
   ];
-  if (Arr.isReadonlyArrayEmpty(match)) {
+  if (Array.isReadonlyArrayEmpty(match)) {
     return [];
   }
   const dav = yield* WebDav.WebDav;
@@ -338,11 +339,12 @@ export const searchPrincipals = Effect.fn("CalDav.searchPrincipals")(function* (
       prop: [DavXml.displayName, DavXml.calendarUserAddresses],
     }),
   );
-  return Arr.map(
-    Arr.filter(responses, ({ status = 200 }) => status < 300),
+
+  return Array.map(
+    Array.filter(responses, ({ status = 200 }) => status < 300),
     (resource) => ({
       url: resource.url,
-      ...R.getSomes({ displayName: Objects.read(resource, DavXml.displayName) }),
+      ...Record.getSomes({ displayName: Objects.read(resource, DavXml.displayName) }),
       addresses: Option.getOrElse(Objects.read(resource, DavXml.calendarUserAddresses), () => []),
     }),
   );
@@ -358,7 +360,7 @@ const reader: Objects.Reader<Types.VCalendar> = {
 };
 
 const toObjects = ({ objects, ...rest }: Objects.Found<Types.VCalendar>): CalendarObjects => ({
-  objects: Arr.map(objects, ({ value, ...stored }) => ({ ...stored, calendar: value })),
+  objects: Array.map(objects, ({ value, ...stored }) => ({ ...stored, calendar: value })),
   ...rest,
 });
 
@@ -376,6 +378,7 @@ export const getObject = Effect.fn("CalDav.getObject")(function* (
   const dav = yield* WebDav.WebDav;
   const response = yield* dav.execute("GET", url);
   const calendar = yield* Parser.parse(yield* response.text);
+
   return { url, calendar, ...Objects.versionsOf(response) };
 });
 
@@ -395,6 +398,7 @@ export const getObjects = Effect.fn("CalDav.getObjects")(function* (
     (hrefs) => DavXml.calendarMultiget({ prop: objectProperties, hrefs }),
     reader,
   );
+
   return toObjects(found);
 });
 
@@ -461,12 +465,15 @@ export const queryObjects = Effect.fn("CalDav.queryObjects")(function* (
   const { responses } = yield* dav.report(
     calendar,
     DavXml.calendarQuery({
-      prop: Arr.isReadonlyArrayNonEmpty(partial) ? [Arr.headNonEmpty(partial)] : objectProperties,
+      prop: Array.isReadonlyArrayNonEmpty(partial)
+        ? [Array.headNonEmpty(partial)]
+        : objectProperties,
       filter: { name: "VCALENDAR", compFilters: filter === undefined ? [] : [filter] },
-      ...R.getSomes({ timezone: Option.fromUndefinedOr(timezone) }),
+      ...Record.getSomes({ timezone: Option.fromUndefinedOr(timezone) }),
     }),
     { depth: 1 },
   );
+
   return toObjects(Objects.readObjects(responses, reader));
 });
 
@@ -487,6 +494,7 @@ export const freeBusy = Effect.fn("CalDav.freeBusy")(function* (
   const body = yield* DavXml.freeBusyQuery(span);
   const response = yield* dav.execute("REPORT", calendar, { headers: { depth: "1" }, body });
   const { freebusys = [] } = yield* Parser.parse(yield* response.text);
+
   return freebusys;
 });
 
@@ -508,7 +516,7 @@ const toPart = (
   contents: Contents,
 ): Part => ({
   name: component,
-  uid: Option.filter(Option.fromUndefinedOr(uid), Str.isNonEmpty),
+  uid: Option.filter(Option.fromUndefinedOr(uid), String.isNonEmpty),
   contents,
 });
 
@@ -518,50 +526,50 @@ const typedParts = ({
   journals = [],
   freebusys = [],
 }: Types.VCalendar): ReadonlyArray<Part> => [
-  ...Arr.map(events, (event) => toPart(event, { events: [event] })),
-  ...Arr.map(todos, (todo) => toPart(todo, { todos: [todo] })),
-  ...Arr.map(journals, (journal) => toPart(journal, { journals: [journal] })),
-  ...Arr.map(freebusys, (freebusy) => toPart(freebusy, { freebusys: [freebusy] })),
+  ...Array.map(events, (event) => toPart(event, { events: [event] })),
+  ...Array.map(todos, (todo) => toPart(todo, { todos: [todo] })),
+  ...Array.map(journals, (journal) => toPart(journal, { journals: [journal] })),
+  ...Array.map(freebusys, (freebusy) => toPart(freebusy, { freebusys: [freebusy] })),
 ];
 
 /** The components of a type that the model does not hold, such as `VAVAILABILITY`. */
 const otherParts = ({ components = [] }: Types.VCalendar): ReadonlyArray<Part> =>
-  Arr.map(components, (component) => ({
+  Array.map(components, (component) => ({
     name: component.component,
     uid: Option.filter(
       Option.map(
-        Arr.findFirst(component.properties, ({ name }) => Str.toUpperCase(name) === "UID"),
+        Array.findFirst(component.properties, ({ name }) => String.toUpperCase(name) === "UID"),
         ({ value }) => value,
       ),
-      Str.isNonEmpty,
+      String.isNonEmpty,
     ),
     contents: { components: [component] },
   }));
 
 /** The parts of each object: those with the same type and `UID`, or one without a `UID`. */
-const objectsOf = (parts: ReadonlyArray<Part>): ReadonlyArray<Arr.NonEmptyReadonlyArray<Part>> =>
-  Arr.map(
-    R.values(
-      Arr.groupBy(
-        Arr.map(parts, (part, index) => ({ part, index })),
+const objectsOf = (parts: ReadonlyArray<Part>): ReadonlyArray<Array.NonEmptyReadonlyArray<Part>> =>
+  Array.map(
+    Record.values(
+      Array.groupBy(
+        Array.map(parts, (part, index) => ({ part, index })),
         ({ part: { name, uid }, index }) =>
           Option.match(uid, { onNone: () => `${index}:`, onSome: (value) => `${name}:${value}` }),
       ),
     ),
-    Arr.map(({ part }) => part),
+    Array.map(({ part }) => part),
   );
 
 /** Everything in a list of contents, without the kinds that none has. */
 const joinContents = (all: ReadonlyArray<Contents>): Contents =>
-  R.filter(
+  Record.filter(
     {
-      events: Arr.flatMap(all, ({ events = [] }) => events),
-      todos: Arr.flatMap(all, ({ todos = [] }) => todos),
-      journals: Arr.flatMap(all, ({ journals = [] }) => journals),
-      freebusys: Arr.flatMap(all, ({ freebusys = [] }) => freebusys),
-      components: Arr.flatMap(all, ({ components = [] }) => components),
+      events: Array.flatMap(all, ({ events = [] }) => events),
+      todos: Array.flatMap(all, ({ todos = [] }) => todos),
+      journals: Array.flatMap(all, ({ journals = [] }) => journals),
+      freebusys: Array.flatMap(all, ({ freebusys = [] }) => freebusys),
+      components: Array.flatMap(all, ({ components = [] }) => components),
     },
-    (list: ReadonlyArray<unknown>) => Arr.isReadonlyArrayNonEmpty(list),
+    (list: ReadonlyArray<unknown>) => Array.isReadonlyArrayNonEmpty(list),
   );
 
 /**
@@ -593,9 +601,9 @@ export const splitByUid = (calendar: Types.VCalendar): ReadonlyArray<Types.VCale
     "freebusys",
     "components",
   ]);
-  return Arr.map(objectsOf([...typedParts(calendar), ...otherParts(calendar)]), (parts) => ({
+  return Array.map(objectsOf([...typedParts(calendar), ...otherParts(calendar)]), (parts) => ({
     ...shared,
-    ...joinContents(Arr.map(parts, ({ contents }) => contents)),
+    ...joinContents(Array.map(parts, ({ contents }) => contents)),
   }));
 };
 
@@ -605,11 +613,11 @@ const objectUid = (calendar: Types.VCalendar): Result.Result<string, string> => 
     return Result.fail("A stored object cannot have a METHOD");
   }
   const typed = typedParts(calendar);
-  const objects = objectsOf(Arr.isReadonlyArrayNonEmpty(typed) ? typed : otherParts(calendar));
-  return Arr.matchLeft(objects, {
+  const objects = objectsOf(Array.isReadonlyArrayNonEmpty(typed) ? typed : otherParts(calendar));
+  return Array.matchLeft(objects, {
     onEmpty: () => Result.fail("The calendar has nothing to store"),
     onNonEmpty: ([{ uid }], others) =>
-      Arr.isReadonlyArrayNonEmpty(others)
+      Array.isReadonlyArrayNonEmpty(others)
         ? Result.fail("The calendar has several objects: store each part of splitByUid")
         : Result.fromOption(uid, () => "The object needs a UID"),
   });
@@ -722,6 +730,7 @@ export const updateParticipation = Effect.fn("CalDav.updateParticipation")(funct
     contentType: calendarType,
     body: yield* Encoder.encode(calendar),
   });
+
   return { url, ...Objects.versionsOf(response) };
 });
 
@@ -755,7 +764,7 @@ export interface AvailabilityOptions {
 /** The first `VFREEBUSY` of an answer, or `None` also when it cannot be read. */
 const readAnswer = (text: string): Option.Option<Types.VFreeBusy> =>
   Option.flatMap(Option.getSuccess(Parser.parseResult(text)), ({ freebusys = [] }) =>
-    Arr.head(freebusys),
+    Array.head(freebusys),
   );
 
 /**
@@ -807,7 +816,8 @@ export const availability = Effect.fn("CalDav.availability")(function* (
   });
   const response = yield* dav.execute("POST", outbox, { contentType: calendarType, body });
   const answers = yield* DavXml.parseScheduleResponse(yield* response.text);
-  return Arr.map(answers, ({ recipient, requestStatus, calendarData = "" }) => ({
+
+  return Array.map(answers, ({ recipient, requestStatus, calendarData = "" }) => ({
     attendee: recipient,
     requestStatus,
     freebusy: readAnswer(calendarData),
@@ -843,13 +853,13 @@ type Component = Types.VEvent | Types.VTodo | Types.VJournal;
 const toAgent = (agent: string): ScheduleAgent =>
   // RFC 6638 §7.1: one that is not known counts as NONE.
   Option.getOrElse(
-    Arr.findFirst(["SERVER", "CLIENT"] as const, (known) => known === Str.toUpperCase(agent)),
+    Array.findFirst(["SERVER", "CLIENT"] as const, (known) => known === String.toUpperCase(agent)),
     () => "NONE",
   );
 
 /** The organizer, if there is one, and then the attendees. */
 const people = (component: Component): ReadonlyArray<Scheduled.Attendee> => [
-  ...Arr.map(Option.toArray(Option.fromUndefinedOr(component.organizer)), (address) => ({
+  ...Array.map(Option.toArray(Option.fromUndefinedOr(component.organizer)), (address) => ({
     address,
     parameters: component.parameters?.["organizer"]?.[0] ?? [],
   })),
@@ -859,7 +869,8 @@ const people = (component: Component): ReadonlyArray<Scheduled.Attendee> => [
 const statusesOf = (person: Scheduled.Attendee): ReadonlyArray<string> =>
   Option.match(Scheduled.parameterOf(person, "SCHEDULE-STATUS"), {
     onNone: () => [],
-    onSome: (list) => Arr.filter(Arr.map(Str.split(list, ","), Str.trim), Str.isNonEmpty),
+    onSome: (list) =>
+      Array.filter(Array.map(String.split(list, ","), String.trim), String.isNonEmpty),
   });
 
 /**
@@ -869,7 +880,7 @@ const statusesOf = (person: Scheduled.Attendee): ReadonlyArray<string> =>
  * @category scheduling
  */
 export const deliveries = (component: Component): ReadonlyArray<Delivery> =>
-  Arr.map(people(component), (person) => ({
+  Array.map(people(component), (person) => ({
     address: person.address,
     agent: Option.match(Scheduled.parameterOf(person, "SCHEDULE-AGENT"), {
       onNone: () => "SERVER",
@@ -908,7 +919,7 @@ export const setDelivery = <A extends Component>(
   const change = (person: Scheduled.Attendee): Scheduled.Attendee["parameters"] =>
     to !== undefined && !Scheduled.isSameAddress(person.address, to)
       ? person.parameters
-      : Arr.reduce(
+      : Array.reduce(
           [
             { name: "SCHEDULE-AGENT", value: agent },
             { name: "SCHEDULE-FORCE-SEND", value: forceSend },
@@ -920,15 +931,15 @@ export const setDelivery = <A extends Component>(
               : Scheduled.withParameter(changed, name, Option.some(value)),
         ).parameters;
   const [organizer, attendee] = [
-    component.organizer === undefined ? [] : Arr.map(Arr.take(people(component), 1), change),
-    Arr.map(Scheduled.attendeesOf(component), change),
+    component.organizer === undefined ? [] : Array.map(Array.take(people(component), 1), change),
+    Array.map(Scheduled.attendeesOf(component), change),
   ];
   return {
     ...component,
     parameters: {
       ...component.parameters,
-      ...(Arr.isArrayNonEmpty(organizer) && { organizer }),
-      ...(Arr.isArrayNonEmpty(attendee) && { attendee }),
+      ...(Array.isArrayNonEmpty(organizer) && { organizer }),
+      ...(Array.isArrayNonEmpty(attendee) && { attendee }),
     },
   };
 };

@@ -10,7 +10,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Types from "./types.js";
@@ -39,11 +39,11 @@ export type BuiltEvent = Types.VEvent & { dtstart: string };
 
 /** An event under construction is complete once it has a non-empty `dtstart`. */
 const isCompleteEvent = (event: Partial<Types.VEvent>): event is BuiltEvent =>
-  P.isTruthy(event.dtstart);
+  Predicate.isTruthy(event.dtstart);
 
 /** A calendar under construction is complete once it has a non-empty `prodid`. */
 const isCompleteCalendar = (calendar: Partial<Types.VCalendar>): calendar is Types.VCalendar =>
-  P.isTruthy(calendar.prodid);
+  Predicate.isTruthy(calendar.prodid);
 
 /** The value, or its error as an exception. */
 const orThrow = <A>(result: Result.Result<A, BuildError>): A =>

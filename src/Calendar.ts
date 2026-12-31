@@ -13,7 +13,7 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import { calendarLines, type EncodeError, formatLines, joinLines } from "./components.js";
 import { Event } from "./Event.js";
@@ -286,7 +286,7 @@ export const decode = (icalString: string): Effect.Effect<Calendar, ParseError> 
           decodeCalendar({
             ...Struct.omit(calendar, componentFields),
             calscale:
-              calendar.calscale === undefined ? undefined : Str.toUpperCase(calendar.calscale),
+              calendar.calscale === undefined ? undefined : String.toUpperCase(calendar.calscale),
           }),
           () =>
             new ParseError({

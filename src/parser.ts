@@ -29,16 +29,16 @@ import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as ContentLine from "./ContentLine.js";
 import {
   fieldName,
@@ -179,7 +179,7 @@ const parseLegacyLine = (line: string): Result.Result<NameValue, ParseError> =>
     onFailure: () =>
       new ParseError({ reason: "InvalidLine", message: `Invalid content line: ${line}` }),
     onSuccess: ({ name, value }) => {
-      const upper = Str.toUpperCase(name);
+      const upper = String.toUpperCase(name);
       return {
         name: upper,
         parameters: [],
@@ -199,7 +199,7 @@ export const parseContentLine = (line: string): Result.Result<NameValue, ParseEr
     onFailure: () => parseLegacyLine(line),
     onSuccess: (content) =>
       Result.succeed({
-        name: Str.toUpperCase(
+        name: String.toUpperCase(
           content.group === undefined ? content.name : `${content.group}.${content.name}`,
         ),
         parameters: content.parameters,
@@ -254,15 +254,15 @@ const fieldParameters = (
   lines: ReadonlyArray<NameValue>,
 ): Types.FieldParameters => {
   const isArray = isArrayProperty(componentType);
-  return R.filter(
-    R.map(
-      Arr.groupBy(Arr.filter(lines, isTypedLine(componentType)), ({ name }) => fieldName(name)),
+  return Record.filter(
+    Record.map(
+      Array.groupBy(Array.filter(lines, isTypedLine(componentType)), ({ name }) => fieldName(name)),
       (group): ReadonlyArray<ReadonlyArray<ContentLine.Parameter>> =>
         isArray(group[0].name)
-          ? Arr.map(group, ({ parameters }) => parameters)
-          : [Arr.headNonEmpty(group).parameters],
+          ? Array.map(group, ({ parameters }) => parameters)
+          : [Array.headNonEmpty(group).parameters],
     ),
-    (lists) => Arr.some(lists, Arr.isReadonlyArrayNonEmpty),
+    (lists) => Array.some(lists, Array.isReadonlyArrayNonEmpty),
   );
 };
 
@@ -276,20 +276,20 @@ const collectProperties = (componentType: string, lines: ReadonlyArray<NameValue
   const isTyped = isTypedLine(componentType);
   const isField = isModelField(componentType);
   const isArray = isArrayProperty(componentType);
-  const [repeated, single] = Arr.partition(
-    Arr.filter(lines, (line) => isTyped(line) || !isField(fieldName(line.name))),
+  const [repeated, single] = Array.partition(
+    Array.filter(lines, (line) => isTyped(line) || !isField(fieldName(line.name))),
     (line) => (isArray(line.name) ? Result.succeed(line) : Result.fail(line)),
   );
-  const singles = R.fromEntries(
-    Arr.map(single, (line) => [fieldName(line.name), propertyValue(line)] as const),
+  const singles = Record.fromEntries(
+    Array.map(single, (line) => [fieldName(line.name), propertyValue(line)] as const),
   );
-  const groups = Arr.groupBy(repeated, ({ name }) => fieldName(name));
+  const groups = Array.groupBy(repeated, ({ name }) => fieldName(name));
   return {
     ...singles,
-    ...R.map(groups, (group) =>
-      Arr.flatMap(group, (line) =>
+    ...Record.map(groups, (group) =>
+      Array.flatMap(group, (line) =>
         isListProperty(line.name)
-          ? Arr.map(ContentLine.splitValue(line.value, ","), ContentLine.unescapeText)
+          ? Array.map(ContentLine.splitValue(line.value, ","), ContentLine.unescapeText)
           : [propertyValue(line)],
       ),
     ),
@@ -298,7 +298,7 @@ const collectProperties = (componentType: string, lines: ReadonlyArray<NameValue
 
 /** `Some(values)` when there are any, otherwise `None`. */
 const nonEmpty = <A>(values: ReadonlyArray<A>): Option.Option<ReadonlyArray<A>> =>
-  Arr.isReadonlyArrayNonEmpty(values) ? Option.some(values) : Option.none();
+  Array.isReadonlyArrayNonEmpty(values) ? Option.some(values) : Option.none();
 
 /**
  * Whether a line repeats a property the component types but holds once. The
@@ -312,11 +312,11 @@ const isRepeat = (
   const isTyped = isTypedLine(componentType);
   const isArray = isArrayProperty(componentType);
   const isHeldOnce = (line: NameValue): boolean => isTyped(line) && !isArray(line.name);
-  const held = R.map(
-    Arr.groupBy(Arr.filter(lines, isHeldOnce), ({ name }) => name),
+  const held = Record.map(
+    Array.groupBy(Array.filter(lines, isHeldOnce), ({ name }) => name),
     (group) =>
       Option.getOrElse(
-        Arr.findFirst(group, ({ value }) => value !== ""),
+        Array.findFirst(group, ({ value }) => value !== ""),
         () => group[0],
       ),
   );
@@ -338,13 +338,13 @@ const preserved = (
   const parameters = fieldParameters(componentType, held);
   // One `getSomes` per field: each record is homogeneous in its value type.
   return {
-    ...R.getSomes({
-      parameters: R.isEmptyRecord(parameters) ? Option.none() : Option.some(parameters),
+    ...Record.getSomes({
+      parameters: Record.isEmptyRecord(parameters) ? Option.none() : Option.some(parameters),
     }),
-    ...R.getSomes({ extra: nonEmpty(Arr.map(extra, ({ content }) => content)) }),
-    ...R.getSomes({
+    ...Record.getSomes({ extra: nonEmpty(Array.map(extra, ({ content }) => content)) }),
+    ...Record.getSomes({
       components: nonEmpty(
-        Arr.filterMap(children, (child) =>
+        Array.filterMap(children, (child) =>
           isKnownChild(componentType)(child.componentType)
             ? Result.failVoid
             : Result.succeed(child.raw),
@@ -361,14 +361,14 @@ const verbatim = (
   children: ReadonlyArray<ParsedComponent>,
 ): Types.UnknownComponent => ({
   component: componentType,
-  properties: Arr.map(lines, ({ content }) => content),
-  ...R.getSomes({ components: nonEmpty(Arr.map(children, ({ raw }) => raw)) }),
+  properties: Array.map(lines, ({ content }) => content),
+  ...Record.getSomes({ components: nonEmpty(Array.map(children, ({ raw }) => raw)) }),
 });
 
 const ofType =
   (children: ReadonlyArray<ParsedComponent>) =>
   (componentType: string): ReadonlyArray<RawComponent> =>
-    Arr.filterMap(children, (child) =>
+    Array.filterMap(children, (child) =>
       child.componentType === componentType ? Result.succeed(child.component) : Result.failVoid,
     );
 
@@ -378,10 +378,10 @@ const subComponentFields = (
   children: ReadonlyArray<ParsedComponent>,
 ): Record<string, ReadonlyArray<RawComponent>> => {
   const children_ = ofType(children);
-  return R.fromEntries(
-    Arr.filterMap(subComponents(componentType), ([field, type]) => {
+  return Record.fromEntries(
+    Array.filterMap(subComponents(componentType), ([field, type]) => {
       const matching = children_(type);
-      return Arr.isReadonlyArrayNonEmpty(matching)
+      return Array.isReadonlyArrayNonEmpty(matching)
         ? Result.succeed([field, matching] as const)
         : Result.failVoid;
     }),
@@ -390,13 +390,13 @@ const subComponentFields = (
 
 /** The `Child` steps' components, in order. */
 const childrenOf = (steps: ReadonlyArray<Step>): ReadonlyArray<ParsedComponent> =>
-  Arr.filterMap(steps, (step) =>
+  Array.filterMap(steps, (step) =>
     Step.$is("Child")(step) ? Result.succeed(step.parsed) : Result.failVoid,
   );
 
 /** The `Property` steps' lines, in order. */
 const propertiesOf = (steps: ReadonlyArray<Step>): ReadonlyArray<NameValue> =>
-  Arr.filterMap(steps, (step) =>
+  Array.filterMap(steps, (step) =>
     Step.$is("Property")(step) ? Result.succeed(step.line) : Result.failVoid,
   );
 
@@ -407,7 +407,7 @@ export type Contents = ReadonlyArray<ReturnType<typeof parseContentLine>>;
  * The component type a `BEGIN` or `END` line names, upper-cased: names are
  * case-insensitive (RFC 5545 §2).
  */
-export const componentName = ({ value }: NameValue): string => Str.toUpperCase(value.trim());
+export const componentName = ({ value }: NameValue): string => String.toUpperCase(value.trim());
 
 /**
  * Where a scan reaching a line ends: for each component type, the index of
@@ -444,9 +444,9 @@ const nextIndex = (ends: ReadonlyArray<Ends>, index: number, line: NameValue): n
  * deeply unclosed components nest.
  */
 const scanEnds = (contents: Contents): ReadonlyArray<Ends> =>
-  Arr.reduceRight(
+  Array.reduceRight(
     contents,
-    Arr.makeBy(contents.length, () => noEnds),
+    Array.makeBy(contents.length, () => noEnds),
     (ends, content, index) => {
       ends[index] = Result.match(content, {
         onFailure: () => noEnds,
@@ -473,8 +473,8 @@ export const assemble = (
 ): ParsedComponent => {
   const isTyped = isTypedLine(componentType);
   const repeats = isRepeat(componentType, lines);
-  const held = Arr.filter(lines, (line) => !repeats(line));
-  const extra = Arr.filter(lines, (line) => !isTyped(line) || repeats(line));
+  const held = Array.filter(lines, (line) => !repeats(line));
+  const extra = Array.filter(lines, (line) => !isTyped(line) || repeats(line));
   return {
     component: {
       ...collectProperties(componentType, held),
@@ -499,7 +499,8 @@ export const assemble = (
  */
 export const reader = (contents: Contents, locate: Locate) => {
   const ends = scanEnds(contents);
-  const contentAt = (index: number) => Option.flatMap(Arr.get(contents, index), Result.getSuccess);
+  const contentAt = (index: number) =>
+    Option.flatMap(Array.get(contents, index), Result.getSuccess);
 
   /** The steps from line `begin` up to line `end`, in a component `depth` levels down. */
   const steps = (
@@ -508,13 +509,13 @@ export const reader = (contents: Contents, locate: Locate) => {
     depth: number,
   ): Result.Result<ReadonlyArray<Step>, ParseError> =>
     Result.all(
-      Arr.flatten(
-        Arr.unfold(begin, (index) =>
+      Array.flatten(
+        Array.unfold(begin, (index) =>
           index >= end
             ? Option.none()
             : Option.map(contentAt(index), (line) => [
                 line.name === "BEGIN"
-                  ? Arr.fromOption(
+                  ? Array.fromOption(
                       Option.map(closeOf(ends, index, componentName(line)), (close) =>
                         Result.map(build(componentName(line), index, close, depth + 1), (parsed) =>
                           Step.Child({ parsed }),
@@ -555,15 +556,15 @@ export const reader = (contents: Contents, locate: Locate) => {
   const brokenLine = (
     first: number,
   ): Option.Option<readonly [index: number, error: ParseError]> => {
-    const scanned = Arr.unfold(first, (index) =>
+    const scanned = Array.unfold(first, (index) =>
       Option.map(contentAt(index), (line) => {
         const next = nextIndex(ends, index, line);
         return [next, next] as const;
       }),
     );
-    const last = Option.getOrElse(Arr.last(scanned), () => first);
+    const last = Option.getOrElse(Array.last(scanned), () => first);
     return Option.map(
-      Option.flatMap(Arr.get(contents, last), Result.getFailure),
+      Option.flatMap(Array.get(contents, last), Result.getFailure),
       (error) => [last, error] as const,
     );
   };
@@ -623,7 +624,7 @@ export const isCalendarBegin = (content: Contents[number]): boolean =>
  * anything else (unreachable from parsed text) renders as a placeholder.
  */
 const describeField = (value: FieldValue): string =>
-  P.isString(value) || P.isNumber(value) ? String(value) : "[component]";
+  Predicate.isString(value) || Predicate.isNumber(value) ? globalThis.String(value) : "[component]";
 
 /** The {@link Types.VCalendar} lists that hold a calendar's children, those not empty. */
 export const componentLists = (
@@ -631,7 +632,7 @@ export const componentLists = (
 ): Pick<Types.VCalendar, "timezones" | "events" | "todos" | "journals" | "freebusys"> => {
   const of = ofType(children);
   return {
-    ...R.filter(
+    ...Record.filter(
       {
         timezones: of("VTIMEZONE"),
         events: of("VEVENT"),
@@ -639,7 +640,7 @@ export const componentLists = (
         journals: of("VJOURNAL"),
         freebusys: of("VFREEBUSY"),
       },
-      Arr.isReadonlyArrayNonEmpty,
+      Array.isReadonlyArrayNonEmpty,
     ),
   };
 };
@@ -664,12 +665,12 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
       }),
     );
   }
-  if (!prodid || !P.isString(prodid)) {
+  if (!prodid || !Predicate.isString(prodid)) {
     return Result.fail(
       new ParseError({ reason: "MissingProdid", message: "PRODID property is required" }),
     );
   }
-  const properties = R.filter(
+  const properties = Record.filter(
     {
       calscale: calendar["calscale"],
       method: calendar["method"],
@@ -687,7 +688,7 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
       extra: calendar["extra"],
       components: calendar["components"],
     },
-    P.isNotUndefined,
+    Predicate.isNotUndefined,
   );
   // The parser does not validate component contents; it keeps every property
   // value verbatim (a CALSCALE other than GREGORIAN, an event without DTSTART)
@@ -704,13 +705,13 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
 /** Parse the first calendar of an iCalendar string, before it is sorted into the model. */
 const parseFirst = (icalString: string): Result.Result<ParsedComponent, ParseError> => {
   const lines = ContentLine.unfold(icalString);
-  const contents = Arr.map(lines, ({ text }) => parseContentLine(text));
+  const contents = Array.map(lines, ({ text }) => parseContentLine(text));
   const locate: Locate = (index) =>
-    Option.match(Arr.get(lines, index), {
+    Option.match(Array.get(lines, index), {
       onNone: () => ({}),
       onSome: ({ offset }) => ContentLine.positionOf(icalString, offset),
     });
-  return Option.match(Arr.findFirstIndex(contents, isCalendarBegin), {
+  return Option.match(Array.findFirstIndex(contents, isCalendarBegin), {
     onNone: () =>
       Result.fail(
         new ParseError({ reason: "NoCalendar", message: "No VCALENDAR component found" }),

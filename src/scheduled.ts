@@ -5,15 +5,15 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as ContentLine from "./ContentLine.js";
 import * as Occurrences from "./occurrences.js";
 import { isDate, type Start, wallOf } from "./starts.js";
@@ -56,25 +56,25 @@ export const withComponents = (
   components: ReadonlyArray<Scheduled>,
 ): Types.VCalendar => {
   const { events: _events, todos: _todos, journals: _journals, ...others } = calendar;
-  const events = Arr.filter(components, isEvent);
-  const todos = Arr.filter(components, isTodo);
-  const journals = Arr.filter(components, isJournal);
+  const events = Array.filter(components, isEvent);
+  const todos = Array.filter(components, isTodo);
+  const journals = Array.filter(components, isJournal);
   return {
     ...others,
-    ...(Arr.isArrayNonEmpty(events) && { events }),
-    ...(Arr.isArrayNonEmpty(todos) && { todos }),
-    ...(Arr.isArrayNonEmpty(journals) && { journals }),
+    ...(Array.isArrayNonEmpty(events) && { events }),
+    ...(Array.isArrayNonEmpty(todos) && { todos }),
+    ...(Array.isArrayNonEmpty(journals) && { journals }),
   };
 };
 
 /** The components of the one object that a calendar holds. */
 export const objectOf = (
   calendar: Types.VCalendar,
-): Effect.Effect<Arr.NonEmptyReadonlyArray<Scheduled>, ItipError> => {
+): Effect.Effect<Array.NonEmptyReadonlyArray<Scheduled>, ItipError> => {
   const components = componentsOf(calendar);
-  return Arr.isReadonlyArrayNonEmpty(components) &&
+  return Array.isReadonlyArrayNonEmpty(components) &&
     components[0].uid !== undefined &&
-    Arr.every(
+    Array.every(
       components,
       ({ component, uid }) => uid === components[0].uid && component === components[0].component,
     )
@@ -90,7 +90,10 @@ export const withoutParameters = (
   fields: ReadonlyArray<string>,
 ): Scheduled => ({
   ...component,
-  parameters: R.filter(component.parameters ?? {}, (_, field) => !Arr.contains(fields, field)),
+  parameters: Record.filter(
+    component.parameters ?? {},
+    (_, field) => !Array.contains(fields, field),
+  ),
 });
 
 // ---------------------------------------------------------------------------
@@ -101,12 +104,12 @@ export const withoutParameters = (
 const dateOf = (component: Scheduled, property: string): Option.Option<Start> =>
   Option.flatMap(
     Option.getSuccess(Value.readDates(component, property)),
-    Arr.findFirst((value): value is Start => !P.isTagged(value, "Period")),
+    Array.findFirst((value): value is Start => !Predicate.isTagged(value, "Period")),
   );
 
 /** The same for every way to write one time: an instant, or else a date or a time without a zone. */
 const keyOf = (id: Start): Effect.Effect<string> =>
-  isDate(id) || P.isTagged(id, "Floating")
+  isDate(id) || Predicate.isTagged(id, "Floating")
     ? Effect.succeed(`${id._tag} ${wallOf(id)}`)
     : TimeZone.toUtc(id).pipe(
         Effect.map((instant) => `${DateTime.toEpochMillis(instant)}`),
@@ -138,6 +141,7 @@ export const keyed = (
           onNone: () => Effect.succeed(wholeObject),
           onSome: keyOf,
         });
+
         return { component, key };
       }),
     { concurrency: 1 },
@@ -150,7 +154,7 @@ export const occurrenceAt = Effect.fn(function* (
   id: Start,
 ) {
   const key = yield* keyOf(id).pipe(TimeZone.withCalendar(calendar));
-  const existing = Arr.findFirst(own, (each) => each.key === key);
+  const existing = Array.findFirst(own, (each) => each.key === key);
   if (Option.isSome(existing)) {
     return existing;
   }
@@ -190,7 +194,7 @@ const idOf = (
   Option.match(dateOf(component, "RECURRENCE-ID"), {
     onNone: () => Effect.succeedNone,
     onSome: (id) =>
-      P.isTagged(id, "Zoned")
+      Predicate.isTagged(id, "Zoned")
         ? TimeZone.toUtc(id).pipe(
             TimeZone.withCalendar(message),
             Effect.map((instant) => Option.some(Value.fromDateTime(instant))),
@@ -199,7 +203,7 @@ const idOf = (
   });
 
 const rangeOf = ({ parameters }: Scheduled): ReadonlyArray<ContentLine.Parameter> =>
-  Arr.filter(parameters?.["recurid"]?.[0] ?? [], ({ name }) => name === "RANGE");
+  Array.filter(parameters?.["recurid"]?.[0] ?? [], ({ name }) => name === "RANGE");
 
 /** The stored component that one of a message is about, with the `RANGE` that the message gives it. */
 export const targetOf = Effect.fn(function* (
@@ -209,13 +213,14 @@ export const targetOf = Effect.fn(function* (
   about: Scheduled,
 ) {
   const id = yield* idOf(message, about);
+
   if (Option.isNone(id)) {
-    return Arr.findFirst(own, ({ key }) => key === wholeObject);
+    return Array.findFirst(own, ({ key }) => key === wholeObject);
   }
   const range = rangeOf(about);
   return Option.map(yield* occurrenceAt(stored, own, id.value), ({ key, component }): Keyed => ({
     key,
-    component: Arr.isReadonlyArrayEmpty(range)
+    component: Array.isReadonlyArrayEmpty(range)
       ? component
       : {
           ...component,
@@ -223,7 +228,7 @@ export const targetOf = Effect.fn(function* (
             ...component.parameters,
             recurid: [
               [
-                ...Arr.filter(
+                ...Array.filter(
                   component.parameters?.["recurid"]?.[0] ?? [],
                   ({ name }) => name !== "RANGE",
                 ),
@@ -254,6 +259,7 @@ export const instanceOf = Effect.fn(function* ({
   const [id, from, to] = yield* Effect.all([textOf(recurrenceId), textOf(start), textOf(end)], {
     concurrency: 1,
   });
+
   const {
     rrule: _rrule,
     rdate: _rdate,
@@ -293,7 +299,7 @@ export interface Attendee {
 }
 
 export const attendeesOf = ({ attendee = [], parameters }: Scheduled): ReadonlyArray<Attendee> =>
-  Arr.map(attendee, (address, index) => ({
+  Array.map(attendee, (address, index) => ({
     address,
     parameters: parameters?.["attendee"]?.[index] ?? [],
   }));
@@ -303,17 +309,17 @@ export const withAttendees = (
   attendees: ReadonlyArray<Attendee>,
 ): Scheduled => ({
   ...component,
-  attendee: Arr.map(attendees, ({ address }) => address),
+  attendee: Array.map(attendees, ({ address }) => address),
   parameters: {
     ...component.parameters,
-    attendee: Arr.map(attendees, ({ parameters }) => parameters),
+    attendee: Array.map(attendees, ({ parameters }) => parameters),
   },
 });
 
 /** An address to compare: `mailto:` may be left out, and the case does not matter. */
 const normalize = (address: string): string => {
-  const trimmed = Str.toLowerCase(Str.trim(address));
-  return Str.startsWith("mailto:")(trimmed) ? trimmed.slice(7) : trimmed;
+  const trimmed = String.toLowerCase(String.trim(address));
+  return String.startsWith("mailto:")(trimmed) ? trimmed.slice(7) : trimmed;
 };
 
 export const isSameAddress = (self: string, that: string): boolean =>
@@ -321,8 +327,8 @@ export const isSameAddress = (self: string, that: string): boolean =>
 
 export const parameterOf = ({ parameters }: Attendee, name: string): Option.Option<string> =>
   Option.flatMap(
-    Arr.findFirst(parameters, (parameter) => parameter.name === name),
-    ({ values }) => Arr.head(values),
+    Array.findFirst(parameters, (parameter) => parameter.name === name),
+    ({ values }) => Array.head(values),
   );
 
 /** The attendee with this parameter, or without it. */
@@ -333,7 +339,7 @@ export const withParameter = (
 ): Attendee => ({
   address,
   parameters: [
-    ...Arr.filter(parameters, (parameter) => parameter.name !== name),
+    ...Array.filter(parameters, (parameter) => parameter.name !== name),
     ...Option.toArray(Option.map(value, (text) => ({ name, values: [text] }))),
   ],
 });
@@ -346,11 +352,11 @@ export const changeAttendee = (
 ): Option.Option<Scheduled> => {
   const attendees = attendeesOf(component);
   const isThem = (attendee: Attendee) => isSameAddress(attendee.address, address);
-  return Arr.some(attendees, isThem)
+  return Array.some(attendees, isThem)
     ? Option.some(
         withAttendees(
           component,
-          Arr.map(attendees, (attendee) => (isThem(attendee) ? change(attendee) : attendee)),
+          Array.map(attendees, (attendee) => (isThem(attendee) ? change(attendee) : attendee)),
         ),
       )
     : Option.none();
@@ -364,6 +370,6 @@ export const changeAttendee = (
 export const isNewer = (self: Scheduled, that: Scheduled): boolean => {
   const [own, other] = [self.sequence ?? 0, that.sequence ?? 0];
   return own === other
-    ? Str.toUpperCase(self.dtstamp ?? "") > Str.toUpperCase(that.dtstamp ?? "")
+    ? String.toUpperCase(self.dtstamp ?? "") > String.toUpperCase(that.dtstamp ?? "")
     : own > other;
 };

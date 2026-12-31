@@ -1,18 +1,18 @@
 import { defineConfig } from "vite-plus";
 import { recommended } from "@effect/tsgo/oxlint-presets";
 import effect from "@enfect/oxlint";
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 
 type Preset = typeof recommended;
 
 /** A preset with its `warn` rules raised to `error`: `vp check` passes on warnings, so one gates nothing. */
 const atError = (preset: Preset): Preset => ({
   ...preset,
-  rules: R.map(preset.rules ?? {}, (setting) =>
+  rules: Record.map(preset.rules ?? {}, (setting) =>
     setting === "warn"
       ? "error"
-      : Arr.isArray(setting) && setting[0] === "warn"
+      : Array.isArray(setting) && setting[0] === "warn"
         ? ["error", ...setting.slice(1)]
         : setting,
   ),
@@ -81,6 +81,12 @@ export default defineConfig({
       "typescript/no-misused-spread": "off",
     },
     overrides: [
+      // `FreeBusy.make` builds a query, and the WebDAV test helper builds the
+      // client it provides. The rule matches the `make` name alone.
+      {
+        files: ["src/CalDav.ts", "src/DavServer.ts", "tests/helpers/dav.ts"],
+        rules: { "effect/no-service-constructor-imports": "off" },
+      },
       // `tests/helpers/effect.ts` IS the test harness boundary
       // `effect-run-in-body` names as the place to run an Effect, and each
       // example script is an entrypoint whose last line runs its program.
